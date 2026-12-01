@@ -2,6 +2,30 @@
 require_once 'db.php';
 require_once 'functions.php';
 
+// Перевіряємо, чи прийшов фоновий AJAX-запит від jQuery
+$isAjax = !empty($_SERVER['HTTP_X_REQUESTED_WITH']) &&
+          strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAjax) {
+    header('Content-Type: application/json; charset=utf-8');
+
+    $submittedTime = saveSurveyResponse($pdo, $_POST);
+
+    if ($submittedTime) {
+        echo json_encode([
+            'status'        => 'success',
+            'submittedTime' => $submittedTime
+        ], JSON_UNESCAPED_UNICODE);
+    } else {
+        echo json_encode([
+            'status'  => 'error',
+            'message' => 'Будь ласка, заповніть усі обов’язкові поля!'
+        ], JSON_UNESCAPED_UNICODE);
+    }
+    exit;
+}
+
+// Звичайний POST-запит (як резервний варіант, якщо JS вимкнено)
 $submittedTime = null;
 $errorMessage = '';
 
@@ -17,7 +41,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Космічне опитування — Лабораторна №6</title>
+    <title>Космічне опитування — Лабораторна №7 (AJAX)</title>
+    <!-- Підключаємо бібліотеку jQuery -->
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, sans-serif;
@@ -59,8 +85,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             font-size: 16px;
             font-weight: bold;
             cursor: pointer;
+            transition: background 0.2s;
         }
         button:hover { background: #1565c0; }
+        button:disabled { opacity: 0.6; cursor: not-allowed; }
         .alert-success {
             background: rgba(46, 125, 50, 0.25);
             border: 1px solid #4caf50;
@@ -85,17 +113,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <div class="container">
     <h1>Анкета дослідника космосу</h1>
 
-    <?php if ($submittedTime): ?>
-        <div class="alert-success">
-            <strong>Дякуємо за участь в опитуванні!</strong><br>
-            Вашу відповідь успішно збережено у базу даних та файл.<br>
-            Дата та час заповнення форми: <strong><?= htmlspecialchars($submittedTime) ?></strong>
-        </div>
-    <?php elseif ($errorMessage): ?>
-        <div class="alert-error"><?= $errorMessage ?></div>
-    <?php endif; ?>
+    <!-- Контейнер для виводу повідомлень від AJAX -->
+    <div id="ajax-message">
+        <?php if ($submittedTime): ?>
+            <div class="alert-success">
+                <strong>Дякуємо за участь в опитуванні!</strong><br>
+                Вашу відповідь успішно збережено у базу даних та файл.<br>
+                Дата та час заповнення форми: <strong><?= htmlspecialchars($submittedTime) ?></strong>
+            </div>
+        <?php elseif ($errorMessage): ?>
+            <div class="alert-error"><?= $errorMessage ?></div>
+        <?php endif; ?>
+    </div>
 
-    <form method="POST" action="survey.php">
+    <form id="surveyForm" method="POST" action="survey.php">
         <div class="form-group">
             <label for="name">Ваше ім’я *</label>
             <input type="text" id="name" name="name" placeholder="Наприклад: Олександр" required>
@@ -137,7 +168,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <textarea id="q4" name="q4" rows="3" placeholder="Напишіть ваш коментар..."></textarea>
         </div>
 
-        <button type="submit">Надіслати відповідь</button>
+        <button type="submit" id="submitBtn">Надіслати відповідь</button>
     </form>
 
     <div class="nav-links">
@@ -145,5 +176,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <a href="admin.php">Панель адміністратора</a>
     </div>
 </div>
+
+<script>
+$(document).ready(function() {
+    $('#surveyForm').on('submit', function(e) {
+        // Зупиняємо стандартне перезавантаження сторінки
+        e.preventDefault();
+
+        const $form = $(this);
+        const $btn = $('#submitBtn');
+        const $msgBox = $('#ajax-message');
+
+        $btn.prop('disabled', true).text('Відправка...');
+
+        $.ajax({
+            url: 'survey.php',
+            type: 'POST',
+            data: $form.serialize(),
+            dataType: 'json',
+            success: function(response) {
+                if (response.status === 'success') {
+                    $msgBox.html(`
+                        <div class="alert-success">
+                            <strong>Дякуємо за участь в опитуванні!</strong><br>
+                            Вашу відповідь успішно збережено у базу даних та файл без перезавантаження сторінки.<br>
+                            Дата та час заповнення форми: <strong>${response.submittedTime}</strong>
+                        </div>
+                    `).hide().fadeIn(300);
+
+                    // Очищаємо форму після успішного збереження
+                    $form[0].reset();
+                } else {
+                    $msgBox.html(`<div class="alert-error">${response.message}</div>`).hide().fadeIn(300);
+                }
+            },
+            error: function(xhr) {
+                $msgBox.html(`<div class="alert-error">Помилка сервера (код ${xhr.status}).</div>`).hide().fadeIn(300);
+            },
+            complete: function() {
+                $btn.prop('disabled', false).text('Надіслати відповідь');
+            }
+        });
+    });
+});
+</script>
 </body>
 </html>
