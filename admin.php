@@ -83,16 +83,26 @@ if (!empty($_SESSION['is_admin'])) {
             font-weight: 600;
             cursor: pointer;
             border: none;
+            font-size: 14px;
         }
         .btn-primary { background: #238636; color: #fff; width: 100%; padding: 10px; }
         .btn-export { background: #1f6feb; color: #fff; }
+        .btn-preview { background: #238636; color: #fff; }
+        .btn-json { background: #8957e5; color: #fff; }
         .btn-danger { background: #da3633; color: #fff; font-size: 13px; padding: 5px 10px; }
         .btn-logout { background: #30363d; color: #c9d1d9; }
         .toolbar {
             display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
             justify-content: space-between;
             align-items: center;
             margin-bottom: 20px;
+        }
+        .toolbar-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
         }
         table {
             width: 100%;
@@ -129,8 +139,10 @@ if (!empty($_SESSION['is_admin'])) {
 <?php else: ?>
     <?php $responses = getAllResponses($pdo); ?>
     <div class="toolbar">
-        <h2>Відповіді респондентів (усього: <?= count($responses) ?>)</h2>
-        <div>
+        <h2 style="margin:0;">Відповіді респондентів (усього: <?= count($responses) ?>)</h2>
+        <div class="toolbar-actions">
+            <a href="preview.php" class="btn btn-preview">📋 Таблиця API (preview.php)</a>
+            <a href="json.php" target="_blank" class="btn btn-json">📄 JSON API (json.php)</a>
             <a href="admin.php?export=csv" class="btn btn-export">Експортувати в CSV (Excel)</a>
             <a href="survey.php" class="btn btn-logout">До анкети</a>
             <a href="admin.php?logout=1" class="btn btn-logout">Вийти</a>
